@@ -41,11 +41,24 @@ In the Worker's Git build settings, use:
 Commit and push the configuration to GitHub to trigger deployment. No OpenNext
 adapter is needed. Ensure automatic builds are enabled for the production branch.
 
+## Loading performance
+
+`npm run build` also adds low-priority preload links for the scene's hashed chunks
+to the exported homepage. These downloads overlap the main interface startup.
+Each dynamic chunk has a 10-second timeout. The 3D loader allows one automatic
+retry within a shared 20-second deadline, then offers browsing and a manual retry.
+Initial framework script recovery is separate from the 3D retry policy.
+
 ## Checks
 
 ```sh
 npm run typecheck
 npm run build
+npm run test:loading
 ```
 
 Browser interaction tests: run `npx playwright install chromium`, build the app, then run `npm run test:e2e`. To use an installed Chrome or Edge browser instead, set `PLAYWRIGHT_CHANNEL` to `chrome` or `msedge`.
+
+`test:loading` serves the production export directly and checks early preloads,
+interrupted downloads, bounded timeouts, and catalog access during failures. It
+uses the same `PLAYWRIGHT_CHANNEL` option and does not require Cloudflare access.

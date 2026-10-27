@@ -5,9 +5,11 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "postbuild": "node scripts/preload-scene.mjs",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:loading": "node --test tests/loading-performance.test.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.0.0",

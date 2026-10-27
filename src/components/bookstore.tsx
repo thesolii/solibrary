@@ -50,6 +50,7 @@ export default function Bookstore() {
 
   useEffect(() => {
     document.documentElement.dataset.solibraryReady = "true";
+    window.dispatchEvent(new Event("solibrary:ready"));
     const recoveryMessage = document.getElementById("startup-recovery");
     if (recoveryMessage) recoveryMessage.hidden = true;
     try {
