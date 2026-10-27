@@ -1,15 +1,11 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, BookOpen, Check, ChevronRight, Compass, Maximize, Minimize, Minus, Mouse, Plus, Search, ShoppingBag, SlidersHorizontal, X } from "lucide-react";
 import { Book, books, money, sections } from "@/lib/books";
 import BookCover from "./book-cover";
+import LibraryLoader from "./library-loader";
 
-const LibraryScene = dynamic(() => import("./library-scene"), {
-  ssr: false,
-  loading: () => <div className="scene-loading"><BookOpen size={32} /><p>Opening Solibrary…</p></div>,
-});
 type Cart = Record<number, number>;
 type Panel = "browse" | "search" | "cart" | "help" | null;
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
@@ -53,6 +49,9 @@ export default function Bookstore() {
   const aisleNumber = Math.min(12, Math.floor(progress * 12) + 1);
 
   useEffect(() => {
+    document.documentElement.dataset.solibraryReady = "true";
+    const recoveryMessage = document.getElementById("startup-recovery");
+    if (recoveryMessage) recoveryMessage.hidden = true;
     try {
       const saved = localStorage.getItem("solibrary-cart") ?? localStorage.getItem("reading-room-cart");
       const stored: unknown = JSON.parse(saved || "{}");
@@ -188,7 +187,7 @@ export default function Bookstore() {
         onPointerUp={() => { drag.current = null; }}
         onPointerCancel={() => { drag.current = null; }}
         onPointerLeave={() => { drag.current = null; look.current = { x: 0, y: 0 }; }}>
-        <LibraryScene progress={progress} lateral={lateral} look={look} onSelect={setSelected} onBrowse={() => openBrowse("All books")} />
+        <LibraryLoader progress={progress} lateral={lateral} look={look} onSelect={setSelected} onBrowse={() => openBrowse("All books")} />
       </div>
       <div className="scene-vignette" />
     </section>

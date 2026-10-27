@@ -12,7 +12,7 @@ const TRAVEL = 88;
 // Gaps in the inner shelves connect the central aisle to both side aisles.
 export const CROSSINGS = [2, 5, 8, 10];
 export const SIDE_AISLE = 9.4;
-type SceneProps = { progress: number; lateral: number; look: RefObject<{ x: number; y: number }>; onSelect: (b: Book) => void; onBrowse: () => void };
+export type SceneProps = { progress: number; lateral: number; look: RefObject<{ x: number; y: number }>; onSelect: (b: Book) => void; onBrowse: () => void };
 const collectionForRow = (row: number) => sections[Math.min(3, Math.floor(row / 3))];
 // Fill each level differently: full, partial, split into groups, or empty.
 function hasBook(row: number, side: number, lane: number, shelf: number, slot: number) {

@@ -83,6 +83,11 @@ body { background: #2c2a23; }
 .immersive-library .scene-loading { background: radial-gradient(ellipse at center, #b5a78b, #504d3d); color: #fff4d7; }
 .scene-fallback { padding: 25px; color: #fff4d7; }
 .scene-fallback .primary-button { margin: 20px auto 0; }
+.loading-retry { display: block; margin: 16px auto 0; color: #fff4d7; text-decoration: underline; font-size: 12px; }
+.startup-recovery { position: fixed; z-index: 200; left: 50%; bottom: 25px; transform: translateX(-50%); width: min(440px, calc(100vw - 40px)); padding: 20px; border: 1px solid #e9e3c3; border-radius: 4px; background: #26372e; color: #fff4d7; font: 13px/1.6 Arial, sans-serif; box-shadow: 0 8px 30px #0005; }
+.startup-recovery[hidden] { display: none; }
+.startup-recovery p { margin: 8px 0; }
+.startup-recovery a { text-decoration: underline; }
 
 @media (max-width: 1100px) {
   .header-location { display: none; }
