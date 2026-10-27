@@ -26,6 +26,21 @@ Checkout is a demo: no payment is collected, no order is transmitted, and no ful
 
 The library uses procedurally generated wood and book textures and does not need downloaded 3D assets. Google Fonts is optional; local serif and sans-serif fallbacks are provided. WebGL is required for the 3D scene; the book catalog and shopping overlays remain available if 3D rendering is unsupported. Saved bags from the previous brand are migrated to the `solibrary-cart` browser storage key.
 
+## Cloudflare automatic deployment
+
+The site is exported as static files in `out`. `wrangler.jsonc` configures the
+`solibrary` Worker to serve these files directly.
+
+In the Worker's Git build settings, use:
+
+- Build command: `npm run build`
+- Deploy command: `npx wrangler deploy`
+- Root directory: repository root
+- Production branch: the branch you push releases to (usually `main`)
+
+Commit and push the configuration to GitHub to trigger deployment. No OpenNext
+adapter is needed. Ensure automatic builds are enabled for the production branch.
+
 ## Checks
 
 ```sh
