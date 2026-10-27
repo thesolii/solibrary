@@ -2,15 +2,31 @@
 
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
-import { Component, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { Component, type ReactNode, type RefObject, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { Book, books, sections } from "@/lib/books";
 
 const ROWS = 12;
 const SPACING = 8;
 const TRAVEL = 88;
+// Gaps in the inner shelves connect the central aisle to both side aisles.
+export const CROSSINGS = [2, 5, 8, 10];
+export const SIDE_AISLE = 9.4;
 type SceneProps = { progress: number; lateral: number; look: RefObject<{ x: number; y: number }>; onSelect: (b: Book) => void; onBrowse: () => void };
 const collectionForRow = (row: number) => sections[Math.min(3, Math.floor(row / 3))];
+// Fill each level differently: full, partial, split into groups, or empty.
+function hasBook(row: number, side: number, lane: number, shelf: number, slot: number) {
+  const pattern = (row * 3 + (side + 1) * 2 + lane * 5 + shelf * 2) % 7;
+  switch (pattern) {
+    case 0: return true;
+    case 1: return slot < 15;
+    case 2: return slot >= 8;
+    case 3: return slot < 7 || slot >= 15;
+    case 4: return false;
+    case 5: return slot >= 4 && slot < 17;
+    default: return slot < 7 || (slot >= 12 && slot < 18);
+  }
+}
 
 function spineTexture() {
   const canvas = document.createElement("canvas"); canvas.width = 128; canvas.height = 512;
@@ -21,6 +37,17 @@ function spineTexture() {
   ctx.save(); ctx.translate(64, 250); ctx.rotate(-Math.PI / 2);
   ctx.textAlign = "center"; ctx.font = "22px Georgia"; ctx.fillText("S O L I B R A R Y", 0, 0); ctx.restore();
   ctx.textAlign = "center"; ctx.font = "16px Georgia"; ctx.fillText("S", 64, 470);
+  const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; return texture;
+}
+
+function shelfLabelTexture(row: number) {
+  const canvas = document.createElement("canvas"); canvas.width = 1024; canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#eee4c9"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = "#b7a886"; ctx.lineWidth = 4; ctx.strokeRect(5, 5, 1014, 118);
+  ctx.fillStyle = "#564831"; ctx.textBaseline = "middle";
+  ctx.font = "48px Georgia"; ctx.fillText(collectionForRow(row), 45, 65, 790);
+  ctx.font = "38px Arial"; ctx.textAlign = "right"; ctx.fillText(String(row + 1).padStart(2, "0"), 978, 65);
   const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; return texture;
 }
 
@@ -37,77 +64,60 @@ function woodTexture() {
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping; return texture;
 }
 
-function bookTexture(book: Book, spine = false) {
-  const canvas = document.createElement("canvas"); canvas.width = spine ? 128 : 512; canvas.height = 768;
-  const ctx = canvas.getContext("2d")!; const w = canvas.width;
-  ctx.fillStyle = book.color; ctx.fillRect(0, 0, w, 768);
-  ctx.strokeStyle = book.ink; ctx.globalAlpha = 0.4; ctx.strokeRect(12, 18, w - 24, 732); ctx.globalAlpha = 1;
-  ctx.fillStyle = book.ink; ctx.textAlign = "center";
-  if (spine) {
-    ctx.save(); ctx.translate(w / 2, 340); ctx.rotate(-Math.PI / 2); ctx.font = "28px Georgia"; ctx.fillText(book.title, 0, 0, 490); ctx.restore();
-    ctx.font = "18px Georgia"; ctx.fillText("SOL", w / 2, 710);
-  } else {
-    ctx.font = "18px sans-serif"; ctx.fillText("SOLIBRARY EDITIONS", w / 2, 65);
-    ctx.font = "48px Georgia";
-    const words = book.title.split(" "); let line = ""; const lines: string[] = [];
-    words.forEach(word => { if (ctx.measureText(`${line} ${word}`).width > 400 && line) { lines.push(line); line = word; } else line = `${line} ${word}`.trim(); }); lines.push(line);
-    lines.forEach((text, i) => ctx.fillText(text, w / 2, 180 + i * 58));
-    ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(w / 2, 455, 88, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(w / 2, 455, 67, 0, Math.PI * 2); ctx.stroke();
-    ctx.font = "25px Georgia"; ctx.fillText(book.author, w / 2, 690, 440);
-  }
-  const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; return texture;
-}
-
-function DisplayBook({ book, position, onSelect, facing = false }: { book: Book; position: [number, number, number]; onSelect: (b: Book) => void; facing?: boolean }) {
-  const ref = useRef<THREE.Group>(null); const [hovered, setHovered] = useState(false);
-  const textures = useMemo(() => [bookTexture(book), bookTexture(book, true)], [book]);
-  useEffect(() => () => textures.forEach(t => t.dispose()), [textures]);
-  useFrame((_, dt) => { if (ref.current) ref.current.position.z = THREE.MathUtils.damp(ref.current.position.z, position[2] + (hovered ? 0.25 : 0), 8, dt); });
-  return <group ref={ref} position={position} rotation={[0, facing ? -0.1 : Math.PI / 2, 0]}>
-    <mesh onClick={e => { e.stopPropagation(); if (e.delta < 6) onSelect(book); }} onPointerOver={e => { e.stopPropagation(); setHovered(true); }} onPointerOut={() => setHovered(false)}>
-      <boxGeometry args={[0.73, 1.12, 0.16]} />
-      <meshStandardMaterial attach="material-0" color="#e6dfcc" />
-      <meshStandardMaterial attach="material-1" map={textures[1]} />
-      <meshStandardMaterial attach="material-2" color="#e6dfcc" />
-      <meshStandardMaterial attach="material-3" color="#e6dfcc" />
-      <meshStandardMaterial attach="material-4" map={textures[0]} roughness={0.8} />
-      <meshStandardMaterial attach="material-5" color={book.color} />
-    </mesh>
-  </group>;
-}
-
 function BackgroundBooks({ onSelect }: { onSelect: (b: Book) => void }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const texture = useMemo(spineTexture, []);
   const catalog = useRef<Book[]>([]);
-  useEffect(() => () => texture.dispose(), [texture]);
+  const hovered = useRef<number | null>(null);
+  useEffect(() => () => { texture.dispose(); document.body.style.cursor = ""; }, [texture]);
+  function highlight(instanceId: number | null) {
+    const mesh = ref.current;
+    if (!mesh || hovered.current === instanceId) return;
+    if (hovered.current !== null) mesh.setColorAt(hovered.current, new THREE.Color(catalog.current[hovered.current].color));
+    hovered.current = instanceId;
+    if (instanceId !== null) mesh.setColorAt(instanceId, new THREE.Color(catalog.current[instanceId].color).lerp(new THREE.Color("#ffffff"), 0.35));
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    document.body.style.cursor = instanceId === null ? "" : "pointer";
+  }
   useEffect(() => {
     if (!ref.current) return;
     const dummy = new THREE.Object3D(); let i = 0;
-    for (let row = 0; row < ROWS; row++) for (const side of [-1, 1]) for (let shelf = 0; shelf < 5; shelf++) for (let b = 0; b < 22; b++) {
-      const hash = (b * 17 + shelf * 31 + row * 23 + (side + 1) * 11);
-      const collection = books.filter(book => book.section === collectionForRow(row));
-      const book = collection[hash % collection.length];
-      catalog.current[i] = book;
-      const height = 0.76 + (hash % 9) * 0.043;
-      dummy.position.set(side * 4.7 - 1.77 + b * 0.167, 0.3 + shelf * 1.3 + height / 2, 3 - row * 8 - 0.05);
-      dummy.scale.set(0.11 + (hash % 3) * 0.013, height, 0.57);
-      dummy.rotation.z = b % 11 === 0 ? 0.07 : 0; dummy.updateMatrix();
-      ref.current.setMatrixAt(i, dummy.matrix); ref.current.setColorAt(i, new THREE.Color(book.color)); i++;
+    const bySection = sections.map(section => books.filter(book => book.section === section));
+    const nextBook = sections.map(() => 0);
+    for (let row = 0; row < ROWS; row++) for (const side of [-1, 1]) for (const lane of [0, 1]) for (let shelf = 0; shelf < 5; shelf++) {
+      if (lane === 0 && CROSSINGS.includes(row)) continue;
+      for (let b = 0; b < 22; b++) {
+        if (!hasBook(row, side, lane, shelf, b)) continue;
+        const hash = (b * 17 + shelf * 31 + row * 23 + (side + 1) * 11 + lane * 13);
+        const sectionIndex = Math.min(3, Math.floor(row / 3));
+        const collection = bySection[sectionIndex];
+        const book = collection[nextBook[sectionIndex]++ % collection.length];
+        catalog.current[i] = book;
+        const height = 0.76 + (hash % 9) * 0.043;
+        // The spines must sit in front of the shelf lip to receive pointer hits.
+        dummy.position.set(side * (4.7 + lane * SIDE_AISLE) - 1.77 + b * 0.167, 0.3 + shelf * 1.3 + height / 2, 3 - row * SPACING + 0.48);
+        dummy.scale.set(0.11 + (hash % 3) * 0.013, height, 0.57);
+        dummy.rotation.z = (b + row + lane) % 11 === 0 ? (side < 0 ? 0.07 : -0.07) : 0; dummy.updateMatrix();
+        ref.current.setMatrixAt(i, dummy.matrix); ref.current.setColorAt(i, new THREE.Color(book.color)); i++;
+      }
     }
+    ref.current.count = i;
     ref.current.instanceMatrix.needsUpdate = true; if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true;
   }, []);
-  return <instancedMesh ref={ref} args={[undefined, undefined, ROWS * 220]} onClick={e => {
-    if (e.delta < 6 && e.instanceId !== undefined) { e.stopPropagation(); onSelect(catalog.current[e.instanceId]); }
-  }}><boxGeometry /><meshStandardMaterial map={texture} roughness={0.88} /></instancedMesh>;
+  return <instancedMesh ref={ref} args={[undefined, undefined, ROWS * 440]}
+    onClick={e => { if (e.instanceId !== undefined && e.delta < 6) { e.stopPropagation(); onSelect(catalog.current[e.instanceId]); } }}
+    onPointerMove={e => { e.stopPropagation(); highlight(e.instanceId ?? null); }}
+    onPointerOut={() => highlight(null)}>
+    <boxGeometry /><meshStandardMaterial map={texture} roughness={0.88} />
+  </instancedMesh>;
 }
 
 function Shelves({ onSelect }: { onSelect: (b: Book) => void }) {
   const texture = useMemo(woodTexture, []);
-  useEffect(() => () => texture.dispose(), [texture]);
+  const labels = useMemo(() => Array.from({ length: ROWS }, (_, row) => shelfLabelTexture(row)), []);
+  useEffect(() => () => { texture.dispose(); labels.forEach(label => label.dispose()); }, [texture, labels]);
   return <>
-    {Array.from({ length: ROWS }, (_, row) => [-1, 1].map(side => <group key={`${row}-${side}`} position={[side * 4.7, 0, 3 - row * SPACING]}>
+    {Array.from({ length: ROWS }, (_, row) => [-1, 1].flatMap(side => [0, 1].filter(lane => lane === 1 || !CROSSINGS.includes(row)).map(lane => <group key={`${row}-${side}-${lane}`} position={[side * (4.7 + lane * SIDE_AISLE), 0, 3 - row * SPACING]}>
       <mesh position={[0, 3.4, -0.5]}><boxGeometry args={[4.05, 6.9, 0.12]} /><meshStandardMaterial map={texture} color="#9d8063" /></mesh>
       {[-2, 2].map(x => <mesh key={x} position={[x, 3.45, 0]}><boxGeometry args={[0.18, 7.1, 1.35]} /><meshStandardMaterial map={texture} /></mesh>)}
       {Array.from({ length: 6 }, (_, s) => <group key={s} position={[0, 0.24 + s * 1.3, 0]}>
@@ -115,9 +125,8 @@ function Shelves({ onSelect }: { onSelect: (b: Book) => void }) {
         <mesh position={[0, 0.04, 0.66]}><boxGeometry args={[3.76, 0.022, 0.016]} /><meshStandardMaterial color="#d9b982" emissive="#c29255" emissiveIntensity={0.4} /></mesh>
       </group>)}
       <mesh position={[0, 7.15, 0]}><boxGeometry args={[4.28, 0.23, 1.5]} /><meshStandardMaterial map={texture} /></mesh>
-      <Html position={[0, 6.87, 0.72]} transform distanceFactor={7} zIndexRange={[2, 1]} style={{ pointerEvents: "none" }}><div className="shelf-sign">{collectionForRow(row)} <span>{String(row + 1).padStart(2, "0")}</span></div></Html>
-      {books.filter(b => b.section === collectionForRow(row)).filter((_, i) => side < 0 ? i % 2 === 0 : i % 2 === 1).slice(0, 3).map((book, j) => <DisplayBook key={book.id} book={book} facing position={[-1.1 + j * 1.05, 3.44, 0.72]} onSelect={onSelect} />)}
-    </group>))}
+      <mesh position={[0, 6.87, 0.78]}><planeGeometry args={[3.45, 0.44]} /><meshBasicMaterial map={labels[row]} /></mesh>
+    </group>)))}
     <BackgroundBooks onSelect={onSelect} />
   </>;
 }
@@ -135,18 +144,22 @@ function Room({ progress, lateral, look, onSelect }: SceneProps) {
     <color attach="background" args={["#c5bda9"]} /><fog attach="fog" args={["#cec7b6", 28, 105]} />
     <ambientLight intensity={0.7} /><hemisphereLight args={["#fff3d4", "#695743", 1.2]} />
     <directionalLight position={[0, 12, 10]} intensity={1.7} color="#fff2d7" />
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, -40]}><planeGeometry args={[40, 140]} /><meshStandardMaterial color="#a59b87" roughness={0.85} /></mesh>
-    {Array.from({ length: 65 }, (_, i) => <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 20 - i * 2]}><planeGeometry args={[22, 0.016]} /><meshStandardMaterial color="#827967" /></mesh>)}
-    {[-2.55, 2.55].map(x => <mesh key={x} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.008, -40]}><planeGeometry args={[0.035, 140]} /><meshStandardMaterial color="#c6ad78" /></mesh>)}
-    <mesh position={[0, 9, -40]}><boxGeometry args={[28, 0.2, 140]} /><meshStandardMaterial color="#d8cfbb" /></mesh>
-    {Array.from({ length: ROWS + 1 }, (_, i) => <group key={i} position={[0, 8.65, 6 - i * SPACING]}>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, -40]}><planeGeometry args={[42, 140]} /><meshStandardMaterial color="#a59b87" roughness={0.85} /></mesh>
+    {Array.from({ length: 65 }, (_, i) => [-SIDE_AISLE, 0, SIDE_AISLE].map(x => <mesh key={`${i}-${x}`} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.002, 20 - i * 2]}><planeGeometry args={[4.8, 0.016]} /><meshStandardMaterial color="#827967" /></mesh>))}
+    {[-11.95, -6.85, -2.55, 2.55, 6.85, 11.95].map(x => <mesh key={x} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.008, -40]}><planeGeometry args={[0.035, 140]} /><meshStandardMaterial color="#c6ad78" /></mesh>)}
+    <mesh position={[0, 9, -40]}><boxGeometry args={[42, 0.2, 140]} /><meshStandardMaterial color="#d8cfbb" /></mesh>
+    {Array.from({ length: ROWS + 1 }, (_, i) => [-SIDE_AISLE, 0, SIDE_AISLE].map(x => <group key={`${i}-${x}`} position={[x, 8.65, 6 - i * SPACING]}>
       <mesh><boxGeometry args={[3, 0.12, 1.6]} /><meshStandardMaterial color="#ffedcc" emissive="#ffdeb0" emissiveIntensity={1.5} /></mesh>
-      <pointLight position={[0, -1, 0]} color="#ffe0aa" intensity={22} distance={13} decay={2} />
-    </group>)}
-    {[-10, 10].map(x => <mesh key={x} position={[x, 4.5, -40]}><boxGeometry args={[0.2, 9, 140]} /><meshStandardMaterial color="#b9af99" /></mesh>)}
-    <mesh position={[0, 4.4, -100]}><boxGeometry args={[20, 9, 0.3]} /><meshStandardMaterial color="#d8cfb9" /></mesh>
+      {i % 3 === 0 && <pointLight position={[0, -1, 0]} color="#ffe0aa" intensity={27} distance={22} decay={2} />}
+    </group>))}
+    {[-20, 20].map(x => <mesh key={x} position={[x, 4.5, -40]}><boxGeometry args={[0.2, 9, 140]} /><meshStandardMaterial color="#b9af99" /></mesh>)}
+    <mesh position={[0, 4.4, -100]}><boxGeometry args={[40, 9, 0.3]} /><meshStandardMaterial color="#d8cfb9" /></mesh>
     <mesh position={[0, 4.5, -99.8]}><planeGeometry args={[3.5, 6]} /><meshStandardMaterial color="#fff3d3" emissive="#fff0cc" emissiveIntensity={1} /></mesh>
-    <Html position={[0, 7.5, -99.6]} transform distanceFactor={8} zIndexRange={[2, 1]} style={{ pointerEvents: "none" }}><div className="end-sign">Solibrary<span>THERE IS ALWAYS ANOTHER STORY</span></div></Html>
+    <Html position={[0, 7.5, -99.6]} transform occlude distanceFactor={8} zIndexRange={[2, 1]} style={{ pointerEvents: "none" }}><div className="end-sign">Solibrary<span>THERE IS ALWAYS ANOTHER STORY</span></div></Html>
+    {CROSSINGS.flatMap(row => [-1, 1].map(side => <group key={`${row}-${side}`} position={[side * 4.7, 8.2, 3 - row * SPACING]}>
+      <mesh><boxGeometry args={[4, 0.9, 0.13]} /><meshStandardMaterial color="#e1d2b1" /></mesh>
+      <Html position={[0, 0, 0.09]} transform occlude distanceFactor={7} zIndexRange={[2, 1]} style={{ pointerEvents: "none" }}><div className="crossing-sign">{side < 0 ? "← LEFT AISLE" : "RIGHT AISLE →"}</div></Html>
+    </group>))}
     <Shelves onSelect={onSelect} />
   </>;
 }
@@ -162,5 +175,5 @@ class SceneBoundary extends Component<{ children: ReactNode; onBrowse: () => voi
 }
 
 export default function LibraryScene(props: SceneProps) {
-  return <SceneBoundary onBrowse={props.onBrowse}><Canvas fallback={<SceneFallback onBrowse={props.onBrowse} />} camera={{ position: [0, 3.25, 12], fov: 62 }} dpr={[1, 1.6]} gl={{ antialias: true, powerPreference: "high-performance" }}><Room {...props} /></Canvas></SceneBoundary>;
+  return <SceneBoundary onBrowse={props.onBrowse}><Canvas fallback={<SceneFallback onBrowse={props.onBrowse} />} camera={{ position: [0, 3.25, 12], fov: 62 }} dpr={[1, 1.3]} gl={{ antialias: true, powerPreference: "high-performance" }}><Room {...props} /></Canvas></SceneBoundary>;
 }

@@ -1,3 +1,5 @@
+import { authorShelves } from "./author-books";
+
 export const sections = ["Literature", "Art & Design", "Mind & Living", "Travel & Nature"] as const;
 export type Section = typeof sections[number];
 export type Book = { id: number; title: string; author: string; section: Section; price: number; color: string; ink: string; motif: string; description: string; pages: number; year: number };
@@ -25,6 +27,16 @@ export const books: Book[] = [
   { id: 21, title: "The Waves", author: "Virginia Woolf", section: "Literature", price: 19, color: "#527b83", ink: "#f6e1bd", motif: "landscape", description: "Six voices flow through childhood, friendship, and the changing seasons of life. A bold and lyrical novel that reads like the movement of the sea.", pages: 256, year: 1931 },
   { id: 22, title: "Siddhartha", author: "Hermann Hesse", section: "Literature", price: 17, color: "#c08c49", ink: "#342c24", motif: "circle", description: "A young seeker journeys toward understanding beside the rivers of ancient India. A quietly transformative story about listening to life.", pages: 152, year: 1922 },
   { id: 23, title: "A Life on Our Planet", author: "David Attenborough", section: "Travel & Nature", price: 29, color: "#284e52", ink: "#e3d6ad", motif: "tree", description: "A witness statement and a hopeful vision of the future. Attenborough reflects on a lifetime of discovery and the extraordinary world we share.", pages: 272, year: 2020 },
-  { id: 24, title: "Steal Like an Artist", author: "Austin Kleon", section: "Art & Design", price: 18, color: "#c1b74f", ink: "#292d28", motif: "square", description: "Ten things nobody told you about being creative. A playful, practical encouragement to follow your curiosity and begin making something of your own.", pages: 160, year: 2012 }
+  { id: 24, title: "Steal Like an Artist", author: "Austin Kleon", section: "Art & Design", price: 18, color: "#c1b74f", ink: "#292d28", motif: "square", description: "Ten things nobody told you about being creative. A playful, practical encouragement to follow your curiosity and begin making something of your own.", pages: 160, year: 2012 },
+  ...authorShelves.flatMap(({ author, section, titles }) => titles.map(([title, year, description]) => ({ author, section, title, year, description })))
+    .map((entry, index) => ({
+      ...entry,
+      id: 25 + index,
+      price: 18 + (index % 7) * 2,
+      color: ["#344a52", "#a95945", "#d1af70", "#607966", "#784d58", "#a48c6c", "#42677a", "#c18858"][index % 8],
+      ink: "#faf0d7",
+      motif: ["arch", "circle", "stars", "landscape", "square"][index % 5],
+      pages: 0, // Page counts depend on the edition; do not invent one for the demo catalog.
+    })),
 ];
 export const money = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { books } from "../src/lib/books";
 
 test("full-window Solibrary navigation, search, and persistent demo cart", async ({ page }, testInfo) => {
   const errors: string[] = [];
@@ -46,7 +47,7 @@ test("mobile collection filters and empty search remain usable", async ({ page }
   expect(await page.locator(".library-shell").boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 });
   await page.getByRole("button", { name: "All books", exact: true }).click();
   await page.getByRole("group", { name: "Filter books by collection" }).getByRole("button", { name: "Literature", exact: true }).click();
-  await expect(page.locator(".book-card")).toHaveCount(6);
+  await expect(page.locator(".book-card")).toHaveCount(books.filter(book => book.section === "Literature").length);
   await page.getByRole("button", { name: "View The Little Prince by Antoine de Saint-Exupéry" }).click();
   await expect(page.getByRole("dialog")).toContainText("The Little Prince");
   await page.getByRole("button", { name: "Close dialog" }).click();
@@ -64,7 +65,7 @@ test("horizontal shelf browsing stays over the room and returns to the same jour
   const position = page.getByRole("slider", { name: "Position in library" });
   await expect(position).toHaveValue("0.53");
   await page.getByRole("button", { name: "Explore this shelf" }).click();
-  await expect(page.locator(".book-card")).toHaveCount(5);
+  await expect(page.locator(".book-card")).toHaveCount(books.filter(book => book.section === "Mind & Living").length);
   await page.getByRole("combobox", { name: "Sort books" }).selectOption("price");
   await expect(page.locator(".book-card").first()).toContainText("The Book of Tea");
   await page.getByRole("button", { name: "View The Book of Tea by Kakuzō Okakura" }).click();
@@ -75,4 +76,58 @@ test("horizontal shelf browsing stays over the room and returns to the same jour
   await expect(position).toHaveValue("0.53");
   await page.getByRole("button", { name: "Return to the library entrance" }).click();
   await expect(position).toHaveValue("0");
+});
+
+test("walk into both side aisles through the shelf openings", async ({ page }) => {
+  await page.goto("/");
+  const position = page.getByRole("slider", { name: "Position in library" });
+  await page.mouse.move(720, 450);
+  await page.mouse.wheel(1200, 0);
+  await expect(page.locator(".header-location")).toContainText("RIGHT AISLE");
+  await page.mouse.wheel(0, 100);
+  await expect(position).toHaveValue("0.022");
+  await page.mouse.wheel(-2400, 0);
+  await expect(page.locator(".header-location")).toContainText("LEFT AISLE");
+  await page.getByRole("button", { name: "Return to the library entrance" }).click();
+  await expect(page.locator(".header-location")).toContainText("CENTRAL AISLE");
+  await page.mouse.wheel(0, 420);
+  await page.mouse.wheel(1200, 0);
+  await expect(page.locator(".header-location")).toContainText("CENTRAL AISLE");
+});
+
+test("individual shelf spines open their own books", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("canvas")).toBeVisible();
+  await page.mouse.move(1030, 565);
+  await page.waitForTimeout(500);
+  await page.mouse.move(1031, 565);
+  await expect.poll(() => page.evaluate(() => document.body.style.cursor)).toBe("pointer");
+  await page.mouse.click(1031, 565);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("dialog")).toContainText("Literature");
+  const firstTitle = await page.locator("#dialog-title").textContent();
+  await page.getByRole("button", { name: "Close dialog" }).click();
+  await page.mouse.move(900, 565);
+  await page.waitForTimeout(500);
+  await page.mouse.move(901, 565);
+  await expect.poll(() => page.evaluate(() => document.body.style.cursor)).toBe("pointer");
+  await page.mouse.click(901, 565);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(await page.locator("#dialog-title").textContent()).not.toBe(firstTitle);
+});
+
+test("requested authors' books appear in search and the collection", async ({ page }) => {
+  expect(new Set(books.map(book => book.id)).size).toBe(books.length);
+  expect(new Set(books.map(book => `${book.author}:${book.title}`)).size).toBe(books.length);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Search books", exact: true }).click();
+  const search = page.getByPlaceholder("Search by title, author, or collection…");
+  for (const author of ["Irvin D. Yalom", "Fyodor Dostoevsky", "Haruki Murakami", "Elif Shafak", "Fredrik Backman"]) {
+    await search.fill(author);
+    await expect(page.locator(".search-result")).toHaveCount(books.filter(book => book.author === author).length);
+  }
+  await search.fill("The Brothers Karamazov");
+  await page.locator(".search-result").click();
+  await expect(page.getByRole("dialog")).toContainText("Fyodor Dostoevsky");
+  await expect(page.getByRole("dialog")).not.toContainText("0 pages");
 });

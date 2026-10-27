@@ -13,6 +13,19 @@ const LibraryScene = dynamic(() => import("./library-scene"), {
 type Cart = Record<number, number>;
 type Panel = "browse" | "search" | "cart" | "help" | null;
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+const SIDE_LIMIT = 11.5;
+const CROSSINGS = [2, 5, 8, 10];
+function sideways(current: number, target: number, progress: number) {
+  const next = clamp(target, -SIDE_LIMIT, SIDE_LIMIT);
+  const z = 12 - progress * 88;
+  const shelfBlocksCrossing = Array.from({ length: 12 }, (_, row) => row).some(row =>
+    !CROSSINGS.includes(row) && Math.abs(z - (3 - row * 8)) < 1.2);
+  if (!shelfBlocksCrossing) return next;
+  if (current >= 7 && next < 7) return 7;
+  if (current <= -7 && next > -7) return -7;
+  if (Math.abs(current) <= 2.4 && Math.abs(next) > 2.4) return Math.sign(next) * 2.4;
+  return next;
+}
 
 export default function Bookstore() {
   const [progress, setProgress] = useState(0);
@@ -21,6 +34,9 @@ export default function Bookstore() {
   const [selected, setSelected] = useState<Book | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [query, setQuery] = useState("");
+  const [shelfQuery, setShelfQuery] = useState("");
+  const [shelfSearchFocused, setShelfSearchFocused] = useState(false);
+  const [targetBookId, setTargetBookId] = useState<number | null>(null);
   const [cart, setCart] = useState<Cart>({});
   const [loaded, setLoaded] = useState(false);
   const [notice, setNotice] = useState("");
@@ -68,12 +84,12 @@ export default function Bookstore() {
       e.preventDefault();
       const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
       if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-        setLateral(x => clamp(x + (e.deltaX || e.deltaY) * scale * 0.004, -1.9, 1.9));
+         setLateral(x => sideways(x, x + (e.deltaX || e.deltaY) * scale * 0.012, progress));
       } else setProgress(p => clamp(p + e.deltaY * scale * 0.00022, 0, 1));
     };
     node.addEventListener("wheel", wheel, { passive: false });
     return () => node.removeEventListener("wheel", wheel);
-  }, []);
+   }, [progress]);
   useEffect(() => {
     const sync = () => setFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener("fullscreenchange", sync);
@@ -97,6 +113,14 @@ export default function Bookstore() {
     window.addEventListener("keydown", key);
     return () => { clearTimeout(timer); window.removeEventListener("keydown", key); previous?.isConnected ? previous.focus() : scene.current?.focus(); };
   }, [panel, selected]);
+  useEffect(() => {
+    if (panel !== "browse" || targetBookId === null) return;
+    const container = rail.current;
+    const card = container?.querySelector<HTMLElement>(`[data-book-id="${targetBookId}"]`);
+    if (container && card) {
+      container.scrollTo({ left: container.scrollLeft + card.getBoundingClientRect().left - container.getBoundingClientRect().left - (container.clientWidth - card.clientWidth) / 2 });
+    }
+  }, [panel, active, targetBookId]);
 
   function add(book: Book) {
     setCart(c => ({ ...c, [book.id]: Math.min(99, (c[book.id] || 0) + 1) }));
@@ -113,11 +137,19 @@ export default function Bookstore() {
   }
   function chooseSection(name: string) {
     setActive(name);
+    setTargetBookId(null);
     const index = sections.findIndex(s => s === name);
     if (index >= 0) { setProgress(index / 4 + 0.03); setLateral(0); }
     rail.current?.scrollTo({ left: 0, behavior: "smooth" });
   }
   function openBrowse(name: string) { chooseSection(name); setPanel("browse"); }
+  function goToShelf(book: Book) {
+    chooseSection(book.section);
+    setTargetBookId(book.id);
+    setShelfSearchFocused(false);
+    setShelfQuery("");
+    setPanel("browse");
+  }
   function closeDialog() { setSelected(null); setPanel(null); }
   async function toggleFullscreen() {
     try {
@@ -127,6 +159,7 @@ export default function Bookstore() {
   }
   const filtered = books.filter(b => active === "All books" || b.section === active).sort((a, b) => sort === "price" ? a.price - b.price : sort === "title" ? a.title.localeCompare(b.title) : a.id - b.id);
   const results = books.filter(b => `${b.title} ${b.author} ${b.section}`.toLowerCase().includes(query.toLowerCase()));
+  const shelfMatches = shelfQuery.trim() ? books.filter(b => `${b.title} ${b.author}`.toLowerCase().includes(shelfQuery.trim().toLowerCase())).slice(0, 6) : [];
 
   return <main className="immersive-library">
     <h1 className="sr-only">Solibrary — explore a world of books</h1>
@@ -137,14 +170,15 @@ export default function Bookstore() {
           if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d", "Home"].includes(e.key)) e.preventDefault();
           if (e.key === "ArrowDown" || e.key === "w") setProgress(p => clamp(p + 0.025, 0, 1));
           if (e.key === "ArrowUp" || e.key === "s") setProgress(p => clamp(p - 0.025, 0, 1));
-          if (e.key === "ArrowLeft" || e.key === "a") setLateral(x => clamp(x - 0.2, -1.9, 1.9));
-          if (e.key === "ArrowRight" || e.key === "d") setLateral(x => clamp(x + 0.2, -1.9, 1.9));
+          if (e.key === "ArrowLeft" || e.key === "a") setLateral(x => sideways(x, x - 0.55, progress));
+          if (e.key === "ArrowRight" || e.key === "d") setLateral(x => sideways(x, x + 0.55, progress));
           if (e.key === "Home") { setProgress(0); setLateral(0); look.current = { x: 0, y: 0 }; }
         }}
         onPointerDown={e => { scene.current?.focus(); drag.current = { x: e.clientX, y: e.clientY, lateral, progress, touch: e.pointerType === "touch" }; }}
         onPointerMove={e => {
           if (drag.current && (e.buttons || drag.current.touch)) {
-            setLateral(clamp(drag.current.lateral - (e.clientX - drag.current.x) * 0.007, -1.9, 1.9));
+            const gesture = drag.current;
+            setLateral(x => sideways(x, gesture.lateral - (e.clientX - gesture.x) * 0.025, progress));
             if (drag.current.touch) setProgress(clamp(drag.current.progress + (drag.current.y - e.clientY) * 0.001, 0, 1));
           } else if (e.pointerType === "mouse") {
             const bounds = e.currentTarget.getBoundingClientRect();
@@ -161,7 +195,7 @@ export default function Bookstore() {
 
     <header className="library-header">
       <a className="brand" href="/" aria-label="Solibrary home"><BookOpen size={28} strokeWidth={1.3} /><span>Solibrary<small>A WORLD WAITING TO BE READ</small></span></a>
-      <div className="header-location"><span className="live-dot" /> INSIDE THE LIBRARY <span className="location-divider">/</span> AISLE {String(aisleNumber).padStart(2, "0")}</div>
+      <div className="header-location"><span className="live-dot" /> INSIDE THE LIBRARY <span className="location-divider">/</span> {lateral < -7 ? "LEFT" : lateral > 7 ? "RIGHT" : "CENTRAL"} AISLE {String(aisleNumber).padStart(2, "0")}</div>
       <div className="header-actions">
         <button className="header-browse" onClick={() => openBrowse("All books")}><BookOpen size={16} />All books</button>
         <button className="icon-button" aria-label="Search books" onClick={() => setPanel("search")}><Search size={20} /></button>
@@ -169,7 +203,12 @@ export default function Bookstore() {
       </div>
     </header>
 
-    <div className="environment-title"><p className="eyebrow">TAKE THE LONG WAY TO YOUR NEXT STORY</p><p className="environment-tagline">A little wandering.<br />A wonderful discovery.</p></div>
+    <div className="environment-title"><p className="eyebrow">TAKE THE LONG WAY TO YOUR NEXT STORY</p><p className="environment-tagline">A little wandering.<br />A wonderful discovery.</p>
+      <div className="shelf-search" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setShelfSearchFocused(false); }}>
+        <div className="shelf-search-field"><Search size={17} aria-hidden="true" /><input aria-label="Find a book by title or author" aria-expanded={shelfSearchFocused && !!shelfQuery.trim()} aria-controls="shelf-search-results" placeholder="Find a book or author…" value={shelfQuery} onFocus={() => setShelfSearchFocused(true)} onChange={e => setShelfQuery(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && shelfMatches.length) { e.preventDefault(); goToShelf(shelfMatches[0]); } if (e.key === "Escape") { setShelfSearchFocused(false); e.currentTarget.blur(); } }} /></div>
+        {shelfSearchFocused && shelfQuery.trim() && <div className="shelf-search-results" id="shelf-search-results" role="status">{shelfMatches.length ? shelfMatches.map(book => <button key={book.id} onClick={() => goToShelf(book)}><span><strong>{book.title}</strong><small>by {book.author} · {book.section}</small></span><ArrowRight size={15} aria-hidden="true" /></button>) : <p>No matches. Try another title or author.</p>}</div>}
+      </div>
+    </div>
     <nav className="aisle-navigation" aria-label="Library sections">
       <span className="nav-caption">THE COLLECTIONS</span>
       {sections.map((s, i) => <button key={s} className={currentSection === i ? "active" : ""} aria-label={`Walk to ${s}`} aria-current={currentSection === i ? "location" : undefined}
@@ -191,7 +230,7 @@ export default function Bookstore() {
     <div className="navigation-dock">
       <div className="navigation-hint"><Mouse size={18} /><span>Scroll to walk <i /> Mouse to look</span></div>
       <div className="journey-control"><button aria-label="Return to the library entrance" onClick={() => { setProgress(0); setLateral(0); look.current = { x: 0, y: 0 }; }}>Entrance</button><input aria-label="Position in library" type="range" min="0" max="1" step="0.001" value={progress} onChange={e => setProgress(Number(e.target.value))} /><span>Go deeper <ArrowDown size={13} /></span></div>
-      <div className="sideways-control"><button className="icon-button" aria-label="Move left along the shelves" onClick={() => setLateral(x => clamp(x - 0.5, -1.9, 1.9))}><ArrowLeft size={17} /></button><span>LOOK ALONG THE SHELVES</span><button className="icon-button" aria-label="Move right along the shelves" onClick={() => setLateral(x => clamp(x + 0.5, -1.9, 1.9))}><ArrowRight size={17} /></button></div>
+      <div className="sideways-control"><button className="icon-button" aria-label="Walk into the left aisle" onClick={() => setLateral(x => sideways(x, x - 1.2, progress))}><ArrowLeft size={17} /></button><span>EXPLORE SIDE AISLES</span><button className="icon-button" aria-label="Walk into the right aisle" onClick={() => setLateral(x => sideways(x, x + 1.2, progress))}><ArrowRight size={17} /></button></div>
     </div>
 
     {notice && <div className="toast" role="status"><Check size={17} />{notice}</div>}
@@ -206,7 +245,7 @@ export default function Bookstore() {
             <h2 id="dialog-title">{selected.title}</h2><p className="detail-author">by {selected.author}</p>
             <span className="detail-rating">★★★★★ <span>A bookseller favorite</span></span>
             <p className="description">{selected.description}</p>
-            <div className="book-specs"><span>Hardcover</span><span>{selected.pages} pages</span><span>{selected.year}</span></div>
+            <div className="book-specs"><span>Hardcover</span>{selected.pages > 0 && <span>{selected.pages} pages</span>}<span>{selected.year}</span></div>
             <div className="detail-purchase"><strong>{money(selected.price)}</strong><button className="primary-button" onClick={() => add(selected)}><ShoppingBag size={18} />Add to your bag</button></div>
             <p className="fine-print">Carefully chosen. Ready for your bookshelf.</p>
           </div>
@@ -216,7 +255,7 @@ export default function Bookstore() {
             <div className="tabs" role="group" aria-label="Filter books by collection">{["All books", ...sections].map(s => <button className={active === s ? "active" : ""} key={s} onClick={() => chooseSection(s)}>{s}</button>)}</div>
             <label className="sort"><SlidersHorizontal size={15} /><select aria-label="Sort books" value={sort} onChange={e => setSort(e.target.value)}><option value="curated">Curated for you</option><option value="price">Price: low to high</option><option value="title">Title: A to Z</option></select></label>
           </div>
-          <div className="book-rail" ref={rail}>{filtered.map((book, i) => <article className="book-card" key={book.id}>
+          <div className="book-rail" ref={rail}>{filtered.map((book, i) => <article className={`book-card${targetBookId === book.id ? " found-book" : ""}`} data-book-id={book.id} key={book.id}>
             <button className="book-display" onClick={() => setSelected(book)} aria-label={`View ${book.title} by ${book.author}`}><span className="book-tag">{i === 0 ? "STAFF PICK" : i === 2 ? "A TIMELESS CLASSIC" : ""}</span><BookCover book={book} /><span className="book-hover">Take a closer look <Plus size={15} /></span></button>
             <div className="book-meta"><span>{book.section}</span><button onClick={() => setSelected(book)}><h3>{book.title}</h3></button><p>{book.author}</p><div className="book-price"><strong>{money(book.price)}</strong><button aria-label={`Add ${book.title} to bag`} onClick={() => add(book)}><Plus size={17} /></button></div></div>
           </article>)}</div>
@@ -234,7 +273,7 @@ export default function Bookstore() {
         </> : <>
           <p className="eyebrow">WELCOME TO SOLIBRARY</p><h2 id="dialog-title">The whole world is a library.</h2>
           <p className="description">Twelve aisles, four collections, and thousands of books. Take your time, look around, and follow the shelves to your next story. Everything happens right here, inside the library.</p>
-          <div className="help-grid"><div><Mouse /><h3>Walk through the aisles</h3><p>Scroll to walk forward or back. On touchscreens, swipe up or down. The journey slider and collection markers take you directly to a section.</p></div><div><Compass /><h3>Look along the shelves</h3><p>Move your mouse to look around. Drag sideways, shift-scroll, or use a horizontal trackpad gesture to move across the aisle.</p></div><div><BookOpen /><h3>Pull out a book</h3><p>Click books in the 3D room to open their details. “Explore this shelf” opens a sideways collection over the library. Search finds any title or author.</p></div><div><ShoppingBag /><h3>Keep your discoveries</h3><p>Your bag stays saved on this browser. Checkout is a demo. With the room focused, use arrow keys or WASD to move and Home to return to the entrance.</p></div></div>
+          <div className="help-grid"><div><Mouse /><h3>Walk through the aisles</h3><p>Scroll to walk forward or back. On touchscreens, swipe up or down. The journey slider and collection markers take you directly to a section.</p></div><div><Compass /><h3>Explore the side aisles</h3><p>Walk left or right through the openings in the shelves with a horizontal trackpad scroll, shift-scroll, drag, or the arrow buttons. Each side has another aisle of books to explore.</p></div><div><BookOpen /><h3>Pull out a book</h3><p>Click books in the 3D room to open their details. “Explore this shelf” opens a sideways collection over the library. Search finds any title or author.</p></div><div><ShoppingBag /><h3>Keep your discoveries</h3><p>Your bag stays saved on this browser. Checkout is a demo. With the room focused, use arrow keys or WASD to move and Home to return to the entrance.</p></div></div>
           <button className="primary-button" onClick={closeDialog}>Let’s get a little lost <ArrowRight size={17} /></button>
         </>}
       </section>

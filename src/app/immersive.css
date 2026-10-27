@@ -23,6 +23,19 @@ body { background: #2c2a23; }
 .environment-title { position: absolute; top: 128px; left: 38px; z-index: 3; pointer-events: none; color: #f6eed7; text-shadow: 0 2px 15px #19241950; }
 .environment-title .eyebrow { font-size: 7px; color: #e0dcc2; letter-spacing: 1.8px; }
 .environment-tagline { margin-top: 13px; font-family: var(--serif); font-size: 39px; line-height: 1.04; letter-spacing: -.4px; opacity: .9; }
+.shelf-search { position: relative; width: min(330px, calc(100vw - 110px)); margin-top: 22px; pointer-events: auto; text-shadow: none; }
+.shelf-search-field { display: flex; align-items: center; gap: 11px; padding: 0 14px; height: 44px; color: #f4ead0; background: #1d2e23c9; border: 1px solid #f6efd96b; border-radius: 3px; backdrop-filter: blur(12px); }
+.shelf-search-field:focus-within { border-color: #f4e5b3; box-shadow: 0 0 0 2px #f4e5b333; }
+.shelf-search-field input { width: 100%; min-width: 0; color: #fff9e9; background: none; border: 0; outline: 0; font-size: 12px; }
+.shelf-search-field input::placeholder { color: #e4deca; opacity: 1; }
+.shelf-search-results { position: absolute; top: calc(100% + 6px); left: 0; right: 0; max-height: min(340px, 45dvh); overflow-y: auto; background: #f7f3e8; color: #344539; border-radius: 3px; box-shadow: 0 12px 35px #101a13a8; }
+.shelf-search-results button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; border-bottom: 1px solid #dddcca; }
+.shelf-search-results button:hover, .shelf-search-results button:focus-visible { background: #e9ecdf; }
+.shelf-search-results strong, .shelf-search-results small { display: block; }
+.shelf-search-results strong { font-size: 12px; font-weight: 600; }
+.shelf-search-results small { margin-top: 4px; color: #657362; font-size: 10px; }
+.shelf-search-results svg { flex: none; }
+.shelf-search-results p { padding: 14px; font-size: 11px; }
 .aisle-navigation { position: absolute; right: 37px; top: 50%; transform: translateY(-50%); z-index: 10; display: flex; flex-direction: column; gap: 20px; }
 .nav-caption { font-size: 7px; color: #e5e0c5; letter-spacing: 2px; text-align: right; margin-bottom: 4px; text-shadow: 0 1px 9px #000; }
 .aisle-navigation button { display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 7px 0 7px 12px; color: #f1e9d4a3; text-shadow: 0 1px 10px #0008; }
@@ -54,6 +67,7 @@ body { background: #2c2a23; }
 .sideways-control .icon-button:hover { background: #fff8df1f; color: #fff; }
 .end-sign { padding: 15px 30px; color: #665136; font: 40px Georgia, serif; text-align: center; white-space: nowrap; }
 .end-sign span { display: block; font: 8px Arial, sans-serif; letter-spacing: 3px; margin-top: 14px; }
+.crossing-sign { color: #594a32; font: 12px Arial, sans-serif; letter-spacing: 2px; white-space: nowrap; }
 .immersive-library .modal-backdrop { background: #18241b69; backdrop-filter: blur(5px); }
 .immersive-library .modal { box-shadow: 0 20px 100px #0005; }
 .immersive-library .shelf-modal { width: 1080px; padding: 37px 37px 26px; }
@@ -61,6 +75,7 @@ body { background: #2c2a23; }
 .shelf-modal .collection-bar { gap: 12px; }
 .shelf-modal .book-card { flex-basis: calc((100% - 78px) / 4); min-width: 180px; }
 .shelf-modal .book-display { height: 253px; }
+.shelf-modal .found-book .book-display { outline: 2px solid #82906d; outline-offset: -2px; }
 .shelf-modal .book-object { width: 135px; height: 195px; }
 .shelf-modal .rail-footer { margin-top: 5px; }
 .back-to-shelf { display: flex; align-items: center; gap: 8px; color: #7c856c; font-size: 9px; padding: 0; margin-bottom: 20px; }
@@ -92,6 +107,7 @@ body { background: #2c2a23; }
   .environment-title { left: 23px; top: 110px; }
   .environment-title .eyebrow { font-size: 5px; letter-spacing: 1.2px; }
   .environment-tagline { font-size: 29px; margin-top: 10px; }
+  .shelf-search { margin-top: 16px; width: min(280px, calc(100vw - 88px)); }
   .aisle-navigation { right: 21px; gap: 17px; top: 47%; }
   .nav-caption { display: none; }
   .aisle-navigation button { gap: 10px; }
