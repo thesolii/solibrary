@@ -10,10 +10,10 @@
   "theme_color": "#405345",
   "icons": [
     {
-      "src": "/icon",
+      "src": "/book-library-icon.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
