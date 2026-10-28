@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Solibrary",
+  "short_name": "Solibrary",
+  "description": "Step inside a world of books.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8f6f0",
+  "theme_color": "#405345",
+  "icons": [
+    {
+      "src": "/icon",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
