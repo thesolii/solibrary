@@ -13,7 +13,7 @@ const TRAVEL = 88;
 // Gaps in the inner shelves connect the central aisle to both side aisles.
 export const CROSSINGS = [2, 5, 8, 10];
 export const SIDE_AISLE = 9.4;
-export type SceneProps = { progress: number; lateral: number; look: RefObject<{ x: number; y: number }>; onSelect: (b: Book) => void; onBrowse: () => void };
+export type SceneProps = { progress: number; lateral: number; heading: RefObject<number>; look: RefObject<{ x: number; y: number }>; onSelect: (b: Book) => void; onBrowse: () => void };
 const collectionForRow = (row: number) => sections[Math.min(3, Math.floor(row / 3))];
 // Fill each level differently: full, partial, split into groups, or empty.
 function hasBook(row: number, side: number, lane: number, shelf: number, slot: number) {
@@ -147,7 +147,7 @@ function BackgroundBooks({ onSelect }: { onSelect: (b: Book) => void }) {
         // The spines must sit in front of the shelf lip to receive pointer hits.
         dummy.position.set(side * (4.7 + lane * SIDE_AISLE) - 1.77 + b * 0.167, 0.3 + shelf * 1.3 + height / 2, 3 - row * SPACING + 0.48);
         dummy.scale.set(0.11 + (hash % 3) * 0.013, height, 0.57);
-        dummy.rotation.z = (b + row + lane) % 11 === 0 ? (side < 0 ? 0.07 : -0.07) : 0; dummy.updateMatrix();
+        dummy.rotation.set(0, 0, (b + row + lane) % 11 === 0 ? (side < 0 ? 0.07 : -0.07) : 0); dummy.updateMatrix();
         ref.current.setMatrixAt(i, dummy.matrix); ref.current.setColorAt(i, white); i++;
       }
     }
@@ -179,13 +179,38 @@ function BackgroundBooks({ onSelect }: { onSelect: (b: Book) => void }) {
   </instancedMesh>;
 }
 
+function ReadingChair({ material }: { material: THREE.MeshStandardMaterial }) {
+  return <group>
+    <mesh position={[0, 0.92, 0]} material={material}><boxGeometry args={[0.86, 0.14, 0.86]} /></mesh>
+    {[-0.32, 0.32].flatMap(x => [-0.32, 0.32].map(z => <mesh key={`${x}-${z}`} position={[x, 0.44, z]} material={material}><boxGeometry args={[0.12, 0.88, 0.12]} /></mesh>))}
+    {[-0.32, 0.32].map(x => <mesh key={x} position={[x, 1.48, 0.35]} material={material}><boxGeometry args={[0.12, 1.08, 0.12]} /></mesh>)}
+    <mesh position={[0, 1.91, 0.35]} material={material}><boxGeometry args={[0.86, 0.17, 0.14]} /></mesh>
+    {[-0.2, 0, 0.2].map(x => <mesh key={x} position={[x, 1.49, 0.35]} material={material}><boxGeometry args={[0.1, 0.69, 0.1]} /></mesh>)}
+    <mesh position={[0, 0.42, 0]} material={material}><boxGeometry args={[0.68, 0.09, 0.09]} /></mesh>
+  </group>;
+}
+
+function ReadingDesks({ texture }: { texture: THREE.Texture }) {
+  const material = useMemo(() => new THREE.MeshStandardMaterial({ map: texture, roughness: 0.85 }), [texture]);
+  useEffect(() => () => material.dispose(), [material]);
+  return <group>
+    {[0, 1, 2].flatMap(row => [-1, 1].map(side => <group key={`${row}-${side}`} position={[side * 4.7, 0, 7.5 + row * 5.5]}>
+      <mesh position={[0, 1.72, 0]} material={material}><boxGeometry args={[2.9, 0.18, 1.65]} /></mesh>
+      {[-1.23, 1.23].flatMap(x => [-0.59, 0.59].map(z => <mesh key={`${x}-${z}`} position={[x, 0.82, z]} material={material}><boxGeometry args={[0.17, 1.64, 0.17]} /></mesh>))}
+      {[-0.62, 0.62].map(z => <mesh key={z} position={[0, 1.48, z]} material={material}><boxGeometry args={[2.6, 0.3, 0.12]} /></mesh>)}
+      {[-1.26, 1.26].map(x => <mesh key={x} position={[x, 1.48, 0]} material={material}><boxGeometry args={[0.12, 0.3, 1.25]} /></mesh>)}
+      {[-0.73, 0.73].flatMap(x => [-1, 1].map(face => <group key={`${x}-${face}`} position={[x, 0, face * 1.38]} rotation={[0, face === 1 ? 0 : Math.PI, 0]}><ReadingChair material={material} /></group>))}
+    </group>))}
+  </group>;
+}
+
 function Shelves({ onSelect }: { onSelect: (b: Book) => void }) {
   const texture = useMemo(woodTexture, []);
   const labels = useMemo(() => Array.from({ length: ROWS }, (_, row) => shelfLabelTexture(row)), []);
   useEffect(() => () => { texture.dispose(); labels.forEach(label => label.dispose()); }, [texture, labels]);
   return <>
     {Array.from({ length: ROWS }, (_, row) => [-1, 1].flatMap(side => [0, 1].filter(lane => lane === 1 || !CROSSINGS.includes(row)).map(lane => <group key={`${row}-${side}-${lane}`} position={[side * (4.7 + lane * SIDE_AISLE), 0, 3 - row * SPACING]}>
-      <mesh position={[0, 3.4, -0.5]}><boxGeometry args={[4.05, 6.9, 0.12]} /><meshStandardMaterial map={texture} color="#9d8063" /></mesh>
+      <mesh position={[0, 3.5, -0.7]}><boxGeometry args={[4.1, 7.1, 0.12]} /><meshStandardMaterial map={texture} color="#9d8063" /></mesh>
       {[-2, 2].map(x => <mesh key={x} position={[x, 3.45, 0]}><boxGeometry args={[0.18, 7.1, 1.35]} /><meshStandardMaterial map={texture} /></mesh>)}
       {Array.from({ length: 6 }, (_, s) => <group key={s} position={[0, 0.24 + s * 1.3, 0]}>
         <mesh><boxGeometry args={[4.1, 0.15, 1.3]} /><meshStandardMaterial map={texture} /></mesh>
@@ -195,15 +220,49 @@ function Shelves({ onSelect }: { onSelect: (b: Book) => void }) {
       <mesh position={[0, 6.87, 0.78]}><planeGeometry args={[3.45, 0.44]} /><meshBasicMaterial map={labels[row]} /></mesh>
     </group>)))}
     <BackgroundBooks onSelect={onSelect} />
+    <ReadingDesks texture={texture} />
   </>;
 }
 
-function Room({ progress, lateral, look, onSelect }: SceneProps) {
+function ReadingRoomQuote() {
+  const texture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 2048; canvas.height = 768;
+    const ctx = canvas.getContext("2d")!;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#57422f";
+    ctx.font = "italic 144px Georgia, 'Times New Roman', serif";
+    ctx.fillText("So many books,", 1024, 290);
+    ctx.fillText("so little time.", 1024, 470);
+    ctx.strokeStyle = "#92754d";
+    ctx.lineWidth = 2;
+    for (const y of [140, 620]) {
+      ctx.beginPath(); ctx.moveTo(710, y); ctx.lineTo(980, y);
+      ctx.moveTo(1068, y); ctx.lineTo(1338, y); ctx.stroke();
+      ctx.save(); ctx.translate(1024, y); ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = "#92754d"; ctx.fillRect(-7, -7, 14, 14); ctx.restore();
+    }
+    const result = new THREE.CanvasTexture(canvas);
+    result.colorSpace = THREE.SRGBColorSpace;
+    return result;
+  }, []);
+  useEffect(() => () => texture.dispose(), [texture]);
+  return <group>
+    <mesh position={[0, 4.5, 28]}><boxGeometry args={[40, 9, 0.2]} /><meshStandardMaterial color="#d8cfb9" /></mesh>
+    <mesh position={[0, 5.1, 27.88]} rotation={[0, Math.PI, 0]}>
+      <planeGeometry args={[16, 6]} />
+      <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
+    </mesh>
+  </group>;
+}
+
+function Room({ progress, lateral, heading, look, onSelect }: SceneProps) {
   const direction = useRef({ x: 0, y: 0 });
   useFrame(({ camera }, dt) => {
     camera.position.x = THREE.MathUtils.damp(camera.position.x, lateral, 4, dt);
     camera.position.z = THREE.MathUtils.damp(camera.position.z, 12 - progress * TRAVEL, 3, dt);
-    direction.current.x = THREE.MathUtils.damp(direction.current.x, look.current.x, 4, dt);
+    direction.current.x = THREE.MathUtils.damp(direction.current.x, heading.current + look.current.x, 4, dt);
     direction.current.y = THREE.MathUtils.damp(direction.current.y, look.current.y, 4, dt);
     camera.lookAt(camera.position.x + Math.sin(direction.current.x) * 14, 3.15 - direction.current.y * 14, camera.position.z - Math.cos(direction.current.x) * 14);
   });
@@ -228,6 +287,7 @@ function Room({ progress, lateral, look, onSelect }: SceneProps) {
       <Html position={[0, 0, 0.09]} transform occlude distanceFactor={7} zIndexRange={[2, 1]} style={{ pointerEvents: "none" }}><div className="crossing-sign">{side < 0 ? "← LEFT AISLE" : "RIGHT AISLE →"}</div></Html>
     </group>))}
     <Shelves onSelect={onSelect} />
+    <ReadingRoomQuote />
   </>;
 }
 

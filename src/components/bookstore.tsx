@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, BookOpen, Check, ChevronRight, Compass, Maximize, Minimize, Minus, Mouse, Plus, Search, ShoppingBag, SlidersHorizontal, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronRight, Compass, Maximize, Minimize, Minus, Mouse, Plus, Search, ShoppingBag, SlidersHorizontal, X } from "lucide-react";
 import { Book, books, money, sections } from "@/lib/books";
 import BookCover from "./book-cover";
 import LibraryLoader from "./library-loader";
+import LibraryJoystick from "./library-joystick";
 
 type Cart = Record<number, number>;
 type Panel = "browse" | "search" | "cart" | "help" | null;
@@ -42,6 +43,7 @@ export default function Bookstore() {
   const scene = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const look = useRef({ x: 0, y: 0 });
+  const heading = useRef(0);
   const drag = useRef<{ x: number; y: number; lateral: number; progress: number; touch: boolean } | null>(null);
   const count = Object.values(cart).reduce((a, b) => a + b, 0);
   const total = books.reduce((sum, book) => sum + book.price * (cart[book.id] || 0), 0);
@@ -136,6 +138,7 @@ export default function Bookstore() {
     });
   }
   function chooseSection(name: string) {
+    heading.current = 0;
     setActive(name);
     setTargetBookId(null);
     const index = sections.findIndex(s => s === name);
@@ -172,7 +175,7 @@ export default function Bookstore() {
           if (e.key === "ArrowUp" || e.key === "s") setProgress(p => clamp(p - 0.025, 0, 1));
           if (e.key === "ArrowLeft" || e.key === "a") setLateral(x => sideways(x, x - 0.55, progress));
           if (e.key === "ArrowRight" || e.key === "d") setLateral(x => sideways(x, x + 0.55, progress));
-          if (e.key === "Home") { setProgress(0); setLateral(0); look.current = { x: 0, y: 0 }; }
+          if (e.key === "Home") { setProgress(0); setLateral(0); heading.current = 0; look.current = { x: 0, y: 0 }; }
         }}
         onPointerDown={e => { scene.current?.focus(); drag.current = { x: e.clientX, y: e.clientY, lateral, progress, touch: e.pointerType === "touch" }; }}
         onPointerMove={e => {
@@ -188,7 +191,7 @@ export default function Bookstore() {
         onPointerUp={() => { drag.current = null; }}
         onPointerCancel={() => { drag.current = null; }}
         onPointerLeave={() => { drag.current = null; look.current = { x: 0, y: 0 }; }}>
-        <LibraryLoader progress={progress} lateral={lateral} look={look} onSelect={setSelected} onBrowse={() => openBrowse("All books")} />
+        <LibraryLoader progress={progress} lateral={lateral} heading={heading} look={look} onSelect={setSelected} onBrowse={() => openBrowse("All books")} />
       </div>
       <div className="scene-vignette" />
     </section>
@@ -212,7 +215,7 @@ export default function Bookstore() {
     <nav className="aisle-navigation" aria-label="Library sections">
       <span className="nav-caption">THE COLLECTIONS</span>
       {sections.map((s, i) => <button key={s} className={currentSection === i ? "active" : ""} aria-label={`Walk to ${s}`} aria-current={currentSection === i ? "location" : undefined}
-        onClick={() => { setProgress(i / 4 + 0.03); setLateral(0); look.current = { x: 0, y: 0 }; }}>
+        onClick={() => { setProgress(i / 4 + 0.03); setLateral(0); heading.current = 0; look.current = { x: 0, y: 0 }; }}>
         <span className="aisle-name">{s}</span><span className="aisle-index">0{i + 1}</span><i />
       </button>)}
     </nav>
@@ -228,9 +231,13 @@ export default function Bookstore() {
     </div>
 
     <div className="navigation-dock">
-      <div className="navigation-hint"><Mouse size={18} /><span>Scroll to walk <i /> Mouse to look</span></div>
-      <div className="journey-control"><button aria-label="Return to the library entrance" onClick={() => { setProgress(0); setLateral(0); look.current = { x: 0, y: 0 }; }}>Entrance</button><input aria-label="Position in library" type="range" min="0" max="1" step="0.001" value={progress} onChange={e => setProgress(Number(e.target.value))} /><span>Go deeper <ArrowDown size={13} /></span></div>
-      <div className="sideways-control"><button className="icon-button" aria-label="Walk into the left aisle" onClick={() => setLateral(x => sideways(x, x - 1.2, progress))}><ArrowLeft size={17} /></button><span>EXPLORE SIDE AISLES</span><button className="icon-button" aria-label="Walk into the right aisle" onClick={() => setLateral(x => sideways(x, x + 1.2, progress))}><ArrowRight size={17} /></button></div>
+      <LibraryJoystick disabled={!!panel || !!selected} onReset={() => { setProgress(0); setLateral(0); heading.current = 0; look.current = { x: 0, y: 0 }; }} onNavigate={(x, y, dt) => {
+        heading.current += x * dt * 1.8;
+        look.current = { x: 0, y: 0 };
+        const distance = -y * dt * 8;
+        setLateral(current => sideways(current, current + Math.sin(heading.current) * distance, progress));
+        setProgress(current => clamp(current + Math.cos(heading.current) * distance / 88, 0, 1));
+      }} />
     </div>
 
     {notice && <div className="toast" role="status"><Check size={17} />{notice}</div>}
@@ -273,7 +280,7 @@ export default function Bookstore() {
         </> : <>
           <p className="eyebrow">WELCOME TO SOLIBRARY</p><h2 id="dialog-title">The whole world is a library.</h2>
           <p className="description">Twelve aisles, four collections, and thousands of books. Take your time, look around, and follow the shelves to your next story. Everything happens right here, inside the library.</p>
-          <div className="help-grid"><div><Mouse /><h3>Walk through the aisles</h3><p>Scroll to walk forward or back. On touchscreens, swipe up or down. The journey slider and collection markers take you directly to a section.</p></div><div><Compass /><h3>Explore the side aisles</h3><p>Walk left or right through the openings in the shelves with a horizontal trackpad scroll, shift-scroll, drag, or the arrow buttons. Each side has another aisle of books to explore.</p></div><div><BookOpen /><h3>Pull out a book</h3><p>Click books in the 3D room to open their details. “Explore this shelf” opens a sideways collection over the library. Search finds any title or author.</p></div><div><ShoppingBag /><h3>Keep your discoveries</h3><p>Your bag stays saved on this browser. Checkout is a demo. With the room focused, use arrow keys or WASD to move and Home to return to the entrance.</p></div></div>
+          <div className="help-grid"><div><Mouse /><h3>Walk through the aisles</h3><p>Drag the round control up to walk forward or down to walk backward. Release to stop. Scroll and touchscreen swipes also move through the library. Collection markers take you directly to a section.</p></div><div><Compass /><h3>Turn and explore</h3><p>Drag the same control left or right to turn all the way around. Drag diagonally to walk while turning. Walk through shelf openings to explore the side aisles. Double-click the control or press Home while it is focused to return to the entrance.</p></div><div><BookOpen /><h3>Pull out a book</h3><p>Click books in the 3D room to open their details. “Explore this shelf” opens a sideways collection over the library. Search finds any title or author.</p></div><div><ShoppingBag /><h3>Keep your discoveries</h3><p>Your bag stays saved on this browser. Checkout is a demo. Focus the round control and hold arrow keys or WASD to walk and turn.</p></div></div>
           <button className="primary-button" onClick={closeDialog}>Let’s get a little lost <ArrowRight size={17} /></button>
         </>}
       </section>

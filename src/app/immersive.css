@@ -53,18 +53,19 @@ body { background: #2c2a23; }
 .immersive-library .aisle-card button { margin-top: 21px; gap: 26px; font-size: 10px; padding: 11px 16px; border: 1px solid #e9e3c347; border-radius: 2px; background: #1d2e2366; backdrop-filter: blur(12px); }
 .immersive-library .aisle-card button:hover { background: #e9e3c326; color: #fff; }
 .library-utilities { position: absolute; right: 35px; bottom: 135px; z-index: 10; display: flex; gap: 8px; }
-.navigation-dock { position: absolute; bottom: 28px; left: 36px; right: 36px; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 35px; color: #e8e2cb; border-top: 1px solid #e8e2cb25; padding-top: 20px; }
-.navigation-hint { display: flex; align-items: center; gap: 11px; font-size: 9px; white-space: nowrap; }
-.navigation-hint span { display: flex; align-items: center; gap: 10px; }
-.navigation-hint i { width: 3px; height: 3px; background: #d6d1b296; border-radius: 50%; }
-.journey-control { display: flex; align-items: center; gap: 14px; width: min(370px, 35vw); font-size: 9px; white-space: nowrap; }
-.journey-control button { padding: 8px 0; color: #eee6ca; font-size: 9px; }
-.journey-control input { min-width: 40px; flex: 1; width: 100%; height: 3px; accent-color: #dcc892; cursor: pointer; }
-.journey-control > span { display: flex; align-items: center; gap: 6px; color: #c7c8af; }
-.sideways-control { display: flex; align-items: center; gap: 9px; }
-.sideways-control > span { font-size: 6px; letter-spacing: 1.5px; color: #c5c8af; }
-.sideways-control .icon-button { width: 30px; height: 30px; border: 1px solid #e9e3c32a; color: #e8e2cb; }
-.sideways-control .icon-button:hover { background: #fff8df1f; color: #fff; }
+.navigation-dock { position: absolute; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 10; color: #e8e2cb; }
+.joystick-control { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.joystick-control p { font-size: 9px; white-space: nowrap; text-shadow: 0 1px 8px #000; }
+.library-joystick { position: relative; display: grid; place-items: center; width: 112px; height: 112px; padding: 0; border: 1px solid #efe2bb70; border-radius: 50%; color: #f8edcf; background: radial-gradient(circle, #e9dcb519, #16291fd9); backdrop-filter: blur(14px); box-shadow: inset 0 0 20px #0003, 0 8px 28px #0003; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.library-joystick:hover { color: #fff5d8; background-color: #e9dcb519; }
+.library-joystick:active { cursor: grabbing; }
+.joystick-directions { position: absolute; inset: 8px; pointer-events: none; font-size: 14px; color: #eee1bbac; }
+.joystick-directions span { position: absolute; }
+.joystick-directions span:nth-child(1) { top: 0; left: 50%; transform: translateX(-50%); }
+.joystick-directions span:nth-child(2) { left: 0; top: 50%; transform: translateY(-50%); }
+.joystick-directions span:nth-child(3) { right: 0; top: 50%; transform: translateY(-50%); }
+.joystick-directions span:nth-child(4) { bottom: 0; left: 50%; transform: translateX(-50%); }
+.joystick-thumb { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid #f9e9bc99; border-radius: 50%; background: linear-gradient(145deg, #8e805c, #3a4938); box-shadow: 0 4px 12px #0005; pointer-events: none; }
 .end-sign { padding: 15px 30px; color: #665136; font: 40px Georgia, serif; text-align: center; white-space: nowrap; }
 .end-sign span { display: block; font: 8px Arial, sans-serif; letter-spacing: 3px; margin-top: 14px; }
 .crossing-sign { color: #594a32; font: 12px Arial, sans-serif; letter-spacing: 2px; white-space: nowrap; }
@@ -91,10 +92,6 @@ body { background: #2c2a23; }
 
 @media (max-width: 1100px) {
   .header-location { display: none; }
-  .navigation-dock { gap: 22px; }
-  .sideways-control > span { display: none; }
-  .navigation-hint { font-size: 8px; }
-  .journey-control { width: min(340px, 40vw); }
   .shelf-modal .collection-bar { display: block; }
   .shelf-modal .tabs { margin-bottom: 10px; }
   .shelf-modal .sort { justify-content: flex-end; }
@@ -118,21 +115,14 @@ body { background: #2c2a23; }
   .aisle-navigation button { gap: 10px; }
   .aisle-name { display: none; }
   .aisle-index { font-size: 9px; }
-  .immersive-library > .aisle-card { left: 23px; bottom: 145px; min-width: 190px; }
+  .immersive-library > .aisle-card { left: 23px; bottom: 185px; min-width: 190px; }
   .immersive-library .aisle-card h2 { font-size: 40px; margin: 10px 0; }
   .immersive-library .aisle-card .eyebrow { font-size: 6px; }
   .immersive-library .aisle-card p { font-size: 10px; }
   .immersive-library .aisle-card button { font-size: 9px; margin-top: 16px; padding: 10px 13px; gap: 18px; }
   .library-utilities { right: 21px; bottom: 145px; flex-direction: column; }
   .library-utilities .icon-button { width: 31px; height: 31px; }
-  .navigation-dock { left: 22px; right: 22px; bottom: max(22px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr auto; gap: 12px; padding-top: 14px; }
-  .journey-control { width: 100%; grid-column: 1 / -1; grid-row: 1; font-size: 8px; gap: 12px; }
-  .journey-control button { font-size: 8px; }
-  .navigation-hint { grid-column: 1; grid-row: 2; font-size: 7px; gap: 8px; }
-  .navigation-hint svg { width: 15px; }
-  .navigation-hint span { gap: 7px; }
-  .sideways-control { grid-column: 2; grid-row: 2; gap: 7px; }
-  .sideways-control .icon-button { width: 27px; height: 27px; }
+  .joystick-control p { font-size: 8px; }
   .immersive-library .shelf-modal { padding: 30px 20px 22px; }
   .shelf-modal h2 { font-size: 32px; margin-bottom: 22px; }
   .shelf-modal .book-card { flex-basis: 165px; min-width: 165px; }
@@ -153,7 +143,7 @@ body { background: #2c2a23; }
 @media (max-height: 600px) {
   .environment-title { display: none; }
   .library-header { padding-top: 16px; padding-bottom: 16px; }
-  .immersive-library > .aisle-card { bottom: 115px; }
+  .immersive-library > .aisle-card { bottom: 155px; }
   .immersive-library .aisle-card h2 { font-size: 32px; }
   .immersive-library .aisle-card p { display: none; }
   .library-utilities { bottom: 115px; }
