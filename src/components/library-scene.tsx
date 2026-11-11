@@ -29,6 +29,25 @@ function hasBook(row: number, side: number, lane: number, shelf: number, slot: n
   }
 }
 
+// Both faces use the same shelf layout, with outward-facing book spines.
+const shelfCatalog = (() => {
+  const bySection = sections.map(section => books.filter(book => book.section === section));
+  const nextBook = sections.map(() => 0);
+  const shelves = [];
+  for (let row = 0; row < ROWS; row++) for (const side of [-1, 1]) for (const lane of [0, 1]) {
+    if (lane === 0 && CROSSINGS.includes(row)) continue;
+    const sectionIndex = Math.min(3, Math.floor(row / 3));
+    const collection = bySection[sectionIndex];
+    const placements = [];
+    for (let shelf = 0; shelf < 5; shelf++) for (let slot = 0; slot < 22; slot++) {
+      if (!hasBook(row, side, lane, shelf, slot)) continue;
+      placements.push({ shelf, slot, book: collection[nextBook[sectionIndex]++ % collection.length] });
+    }
+    shelves.push({ row, side, lane, placements });
+  }
+  return shelves;
+})();
+
 function spineTexture() {
   // A single atlas keeps all shelf books in one draw call, with a label per title.
   const width = 64, height = 256;
@@ -114,7 +133,7 @@ function woodTexture() {
 function BackgroundBooks({ onSelect }: { onSelect: (b: Book) => void }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const { texture, regions, pageRegion } = useMemo(spineTexture, []);
-  const spineUvs = useMemo(() => new Float32Array(ROWS * 440 * 4), []);
+  const spineUvs = useMemo(() => new Float32Array(ROWS * 880 * 4), []);
   const geometry = useMemo(() => bookGeometry(spineUvs), [spineUvs]);
   const catalog = useRef<Book[]>([]);
   const hovered = useRef<number | null>(null);
@@ -131,23 +150,16 @@ function BackgroundBooks({ onSelect }: { onSelect: (b: Book) => void }) {
   useLayoutEffect(() => {
     if (!ref.current) return;
     const dummy = new THREE.Object3D(), white = new THREE.Color("#ffffff"); let i = 0;
-    const bySection = sections.map(section => books.filter(book => book.section === section));
-    const nextBook = sections.map(() => 0);
-    for (let row = 0; row < ROWS; row++) for (const side of [-1, 1]) for (const lane of [0, 1]) for (let shelf = 0; shelf < 5; shelf++) {
-      if (lane === 0 && CROSSINGS.includes(row)) continue;
-      for (let b = 0; b < 22; b++) {
-        if (!hasBook(row, side, lane, shelf, b)) continue;
+    for (const { row, side, lane, placements } of shelfCatalog) {
+      for (const face of [1, -1]) for (const { shelf, slot: b, book } of placements) {
         const hash = (b * 17 + shelf * 31 + row * 23 + (side + 1) * 11 + lane * 13);
-        const sectionIndex = Math.min(3, Math.floor(row / 3));
-        const collection = bySection[sectionIndex];
-        const book = collection[nextBook[sectionIndex]++ % collection.length];
         catalog.current[i] = book;
         spineUvs.set(regions.get(book.id)!, i * 4);
         const height = 0.76 + (hash % 9) * 0.043;
         // The spines must sit in front of the shelf lip to receive pointer hits.
-        dummy.position.set(side * (4.7 + lane * SIDE_AISLE) - 1.77 + b * 0.167, 0.3 + shelf * 1.3 + height / 2, 3 - row * SPACING + 0.48);
+        dummy.position.set(side * (4.7 + lane * SIDE_AISLE) + face * (-1.77 + b * 0.167), 0.3 + shelf * 1.3 + height / 2, 3 - row * SPACING + face * 0.48);
         dummy.scale.set(0.11 + (hash % 3) * 0.013, height, 0.57);
-        dummy.rotation.set(0, 0, (b + row + lane) % 11 === 0 ? (side < 0 ? 0.07 : -0.07) : 0); dummy.updateMatrix();
+        dummy.rotation.set(0, face === 1 ? 0 : Math.PI, (b + row + lane) % 11 === 0 ? (side < 0 ? 0.07 : -0.07) : 0); dummy.updateMatrix();
         ref.current.setMatrixAt(i, dummy.matrix); ref.current.setColorAt(i, white); i++;
       }
     }
@@ -156,7 +168,7 @@ function BackgroundBooks({ onSelect }: { onSelect: (b: Book) => void }) {
     ref.current.geometry.getAttribute("spineUvRect").needsUpdate = true;
     ref.current.computeBoundingSphere();
   }, [regions, spineUvs]);
-  return <instancedMesh ref={ref} args={[undefined, undefined, ROWS * 440]}
+  return <instancedMesh ref={ref} args={[undefined, undefined, ROWS * 880]}
     onClick={e => { if (e.instanceId !== undefined && e.delta < 6) { e.stopPropagation(); onSelect(catalog.current[e.instanceId]); } }}
     onPointerMove={e => { e.stopPropagation(); highlight(e.instanceId ?? null); }}
     onPointerOut={() => highlight(null)}>
@@ -209,16 +221,16 @@ function Shelves({ onSelect }: { onSelect: (b: Book) => void }) {
   const labels = useMemo(() => Array.from({ length: ROWS }, (_, row) => shelfLabelTexture(row)), []);
   useEffect(() => () => { texture.dispose(); labels.forEach(label => label.dispose()); }, [texture, labels]);
   return <>
-    {Array.from({ length: ROWS }, (_, row) => [-1, 1].flatMap(side => [0, 1].filter(lane => lane === 1 || !CROSSINGS.includes(row)).map(lane => <group key={`${row}-${side}-${lane}`} position={[side * (4.7 + lane * SIDE_AISLE), 0, 3 - row * SPACING]}>
-      <mesh position={[0, 3.5, -0.7]}><boxGeometry args={[4.1, 7.1, 0.12]} /><meshStandardMaterial map={texture} color="#9d8063" /></mesh>
+    {shelfCatalog.map(shelf => { const { row, side, lane } = shelf; return <group key={`${row}-${side}-${lane}`} position={[side * (4.7 + lane * SIDE_AISLE), 0, 3 - row * SPACING]}>
+      <mesh position={[0, 3.5, 0]}><boxGeometry args={[4.1, 7.1, 0.12]} /><meshStandardMaterial map={texture} color="#9d8063" /></mesh>
       {[-2, 2].map(x => <mesh key={x} position={[x, 3.45, 0]}><boxGeometry args={[0.18, 7.1, 1.35]} /><meshStandardMaterial map={texture} /></mesh>)}
       {Array.from({ length: 6 }, (_, s) => <group key={s} position={[0, 0.24 + s * 1.3, 0]}>
         <mesh><boxGeometry args={[4.1, 0.15, 1.3]} /><meshStandardMaterial map={texture} /></mesh>
-        <mesh position={[0, 0.04, 0.66]}><boxGeometry args={[3.76, 0.022, 0.016]} /><meshStandardMaterial color="#d9b982" emissive="#c29255" emissiveIntensity={0.4} /></mesh>
+        {[-1, 1].map(face => <mesh key={face} position={[0, 0.04, face * 0.66]}><boxGeometry args={[3.76, 0.022, 0.016]} /><meshStandardMaterial color="#d9b982" emissive="#c29255" emissiveIntensity={0.4} /></mesh>)}
       </group>)}
       <mesh position={[0, 7.15, 0]}><boxGeometry args={[4.28, 0.23, 1.5]} /><meshStandardMaterial map={texture} /></mesh>
-      <mesh position={[0, 6.87, 0.78]}><planeGeometry args={[3.45, 0.44]} /><meshBasicMaterial map={labels[row]} /></mesh>
-    </group>)))}
+      {[-1, 1].map(face => <mesh key={face} position={[0, 6.87, face * 0.78]} rotation={[0, face === 1 ? 0 : Math.PI, 0]}><planeGeometry args={[3.45, 0.44]} /><meshBasicMaterial map={labels[row]} /></mesh>)}
+    </group>; })}
     <BackgroundBooks onSelect={onSelect} />
     <ReadingDesks texture={texture} />
   </>;
